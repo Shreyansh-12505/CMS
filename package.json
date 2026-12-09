@@ -1,0 +1,26 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "npx nodemon server.js"
+  },
+  "type": "module",
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
+    "cookieparser": "^0.1.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "hash": "^0.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.2",
+    "router": "^2.3.0",
+    "Router": "^2.1.0"
+  }
+}
