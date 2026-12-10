@@ -7,7 +7,7 @@ const postSchema=new mongoose.Schema({
      },
      slug:{
       type:String,
-      requied:true,
+      required:true,
       unique:true,
       lowercase:true
      },
@@ -21,18 +21,26 @@ const postSchema=new mongoose.Schema({
      },
      tags:{
       type:[String],
-      reuired:true
+      required:true
      },
      status:{
       type:String,
-      enum:['draft','publish'],
-      default:draft
+      enum:['draft','published'],
+      default:"draft"
      },
-    // author:{
-    //  ObjectId:users
-    // }
+    author:{
+        type:mongoose.Schema.Types.ObjectId,
+        required:true,
+        ref:"users"
+    },
+    category:{
+        type:String,
+        trim:true,
+        index:true
+    }
    
-}
+},
+{timestamps:true}
 )
-const postModel=mongoose.model("admins",postSchema)
+const postModel=mongoose.model("posts",postSchema)
 export default postModel;
