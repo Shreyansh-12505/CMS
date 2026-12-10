@@ -191,5 +191,5 @@ const refresh = async(req,res) =>{
      })
 }
 
-export default {register,login,logout,getMe};
+export {register,login,logout,getMe};
 
