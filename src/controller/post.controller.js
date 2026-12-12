@@ -19,7 +19,7 @@ async function createPosts(req,res){
        }
        const createNewPost=await postModel.create({
         title,body,summary,tags,category,slug,status,
-        author:req.user._id
+        author:req.user.userId
        })
 
        res.status(201).json({
@@ -27,6 +27,8 @@ async function createPosts(req,res){
         createNewPost
        })
     } catch (error) {
+        console.error(error);
+        
         return res.status(500).json({message:"server error"})
     }
       
@@ -132,7 +134,7 @@ async function getPostBySlug(req,res) {
     if(!getSlug){
         return res.status(404).json({message:"not found"})
     }
-    res.status(200).json({message:"fetched the post by slug successfully"},getSlug)
+    res.status(200).json({message:"fetched the post by slug successfully",post:getSlug})
     } catch (error) {
          return res.status(500).json({message:"server error"})
     }

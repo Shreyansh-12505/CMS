@@ -15,7 +15,7 @@ if(user){
         message:"User already exist"
      })
 }
- const salt=await genSalt(10);
+ const salt=await bcrypt.genSalt(10);
  const hashPass=await bcrypt.hash(password,salt);  //providing extra safety 
  const newUser=await userModel.create({
     username,
@@ -33,7 +33,7 @@ if(user){
    catch (error) {
     return res.status(500).json({
         message:"internal server error",
-        error
+        
     })
    }
 
@@ -44,11 +44,14 @@ async function login(req,res) {
      const {username,password,email} = req.body;
  try {   
        const user=await userModel.findOne({
-              email
-})
-if(user){
+             $or:[
+               {username},
+               {email}
+            ] // always acts as array of objects 
+}).select("+password")
+if(!user){
      return res.status(400).json({
-        message:"User already exist"
+        message:"invalid credentials"
      })
 }
 const isMatch=await bcrypt.compare(password,user.password)   
@@ -58,7 +61,8 @@ const isMatch=await bcrypt.compare(password,user.password)
   //dual token strategy
 
   const accessToken=jwt.sign({
-    userId: user._id
+    userId: user._id,
+    role:user.role
   },
 process.env.ACCESS_TOKEN,
 {
@@ -73,27 +77,34 @@ process.env.ACCESS_TOKEN,
     expiresIn:'7d'
  }
 )
-
+const isProduction=process.env.NODE_ENV==="production";
 res.cookie("accessToken",accessToken,{
    httpOnly:true,
-   sameSite:"strict",
+   secure:isProduction,
+   sameSite:isProduction?"none":"lax",
    maxAge:15*60*1000
 });
 res.cookie("refreshToken",refreshToken,{
    httpOnly:true,
+   secure:isProduction,
+   sameSite:isProduction?"none":"lax",
    maxAge:7*24*60*60*1000
 });
 user.refreshToken=refreshToken;
-user.save();
-
-res.status(201).json({
-   message:"user logged-in successfully"
+await user.save();
+res.status(200).json({
+   message:"user logged-in successfully",
+   user:{
+      id:user._id,
+      username:user.username,
+      email:user.email,
+      role:user.role
+   }
 })
 
  }
  catch(error){
- return res.json({message:"server error "},
-    error
+ return res.status(500).json({message:"server error",error:error.message},
  )
  }
 }
@@ -101,7 +112,7 @@ res.status(201).json({
 async function getMe(req,res) {
  
    try {
-      const id=req.user._id;
+      const id=req.user.userId;
       if(!id){
       return res.status(404).json({message:"not found"});
        }
@@ -141,14 +152,14 @@ const refresh = async(req,res) =>{
       })
    }
    
-      const user=await userModel.findById(decoded._id).select("+refreshToken");
+      const user=await userModel.findById(decoded.userId).select("+refreshToken");
       if(!user || user.refreshToken!==rf){
          return res.status(403).json({
                 message:"session revoked plss login.."
             })
       }
       const newAccessToken=jwt.sign({
-         _id:user._id,
+         userId:user._id,
          role:user.role
       },
    process.env.ACCESS_TOKEN,
@@ -156,9 +167,11 @@ const refresh = async(req,res) =>{
       expiresIn:"15m"
    }
    )
+   const isProduction=process.env.NODE_ENV==='production';
    res.cookie("accessToken",newAccessToken,{
-      httpOnly:true,
-      sameSite:"strict",
+   httpOnly:true,
+   secure:isProduction,
+   sameSite:isProduction?"none":"lax",
       maxAge:15*60*1000
    })
 
@@ -171,25 +184,31 @@ const refresh = async(req,res) =>{
 } 
 
   async function logout(req,res){
-   const cookies=req.cookies;
+   try {
+    const cookies=req.cookies;
     const rt=req.cookies.refreshToken;
-    const found=await userModel.findOne(rt);
+    const found=await userModel.findOne({refreshToken:rt});
     if(found){
       found.refreshToken=null;
       await found.save();
     }
-   res.clearCookie("accessToken",accessToken,{
-      httpOnly:true,
-      sameSite:true
-   })
-   res.clearCookie("refreshToken",refreshToken,{
-      httpOnly:true,
-      sameSite:true
-   })
+    const isProduction=process.env.NODE_ENV==="production";
+    const cookieOpt={
+    httpOnly:true,
+   secure:isProduction,
+   sameSite:isProduction?"none":"lax",
+    }
+   res.clearCookie("accessToken",cookieOpt)
+   res.clearCookie("refreshToken",cookieOpt)
   res.status(201).json({
         message:"user loggedOut successfully"
      })
+   } catch (error) {
+      return res.status(500).json({message:"server error"})
+   }
+ 
+   
 }
 
-export {register,login,logout,getMe};
+export {register,login,logout,getMe,refresh};
 

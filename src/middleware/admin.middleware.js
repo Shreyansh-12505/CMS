@@ -8,7 +8,7 @@ async function isAdmin(req,res,next) {
      { return res.status(403).json({
       message:"forbidden or admin not found"})
 }
-next()
+    next();
     }  
     catch (error) {
         return res.status(500).json({message:"server error"})
