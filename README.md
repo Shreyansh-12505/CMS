@@ -1,152 +1,225 @@
-# Content Management System (CMS) — Backend API
+# Content Management System (CMS)
 
 ![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white)
-![Express.js](https://img.shields.io/badge/Express.js-Backend-000000?logo=express&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-Atlas%20%2F%20Mongoose-47A248?logo=mongodb&logoColor=white)
-![JWT](https://img.shields.io/badge/Auth-Dual--Token%20JWT%20Cookies-blueviolet)
+![Express](https://img.shields.io/badge/Express-5.x-000000?logo=express&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose%209-47A248?logo=mongodb&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=000000)
+![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
+![SCSS](https://img.shields.io/badge/SCSS-BEM-CC6699?logo=sass&logoColor=white)
 
-A production-ready RESTful backend for a multi-user Content Management System built with **Node.js**, **Express**, and **MongoDB**. Designed with an MVC layered architecture, stateless dual-token authentication via `httpOnly` cookies, role-based access control (RBAC), and a dynamic query engine supporting offset pagination, keyword search, and category filtering.
+A full-stack Content Management System featuring an **Express 5 / MongoDB** REST API and a dark-first **React 18 / Vite / SCSS** editorial frontend. Built around `httpOnly` dual-token JWT authentication, role-based access control (RBAC), draft/publish content lifecycles, and offset pagination with debounced search and category filtering.
 
 ---
 
 ## Table of Contents
-- [Architecture & Key Features](#architecture--key-features)
+
+- [System Architecture](#system-architecture)
 - [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Getting Started](#getting-started)
+- [Repository Structure](#repository-structure)
+- [Local Development](#local-development)
   - [Prerequisites](#prerequisites)
-  - [Installation](#installation)
+  - [Backend Setup](#backend-setup)
+  - [Frontend Setup](#frontend-setup)
   - [Environment Variables](#environment-variables)
-- [API Documentation](#api-documentation)
-  - [Authentication Endpoints](#authentication-endpoints)
-  - [Post Endpoints](#post-endpoints)
-  - [Query Parameters & Sample Payloads](#query-parameters--sample-payloads)
-- [Security & Design Highlights](#security--design-highlights)
+- [API Reference](#api-reference)
+  - [Auth Routes (`/api/auth`)](#auth-routes-apiauth)
+  - [Post Routes (`/api/posts`)](#post-routes-apiposts)
+  - [Query Parameters & Example Payloads](#query-parameters--example-payloads)
+- [Frontend Routes](#frontend-routes)
+- [Security & Engineering Decisions](#security--engineering-decisions)
+- [Known Limitations & Production Notes](#known-limitations--production-notes)
 - [Deployment](#deployment)
 
 ---
 
-## Architecture & Key Features
+## System Architecture
 
-- **Dual-Token JWT Authentication:** Issues a short-lived `accessToken` (`15m`) and a database-persisted `refreshToken` (`7d`) stored in `httpOnly` cookies with environment-aware `secure` and `sameSite` flags.
-- **Role-Based Access Control (RBAC):** Separates public readers, standard `user` accounts, and `admin` editors through composable `check` and `isAdmin` middlewares.
-- **Content Lifecycle & Draft Isolation:** Auto-generates URL-safe slugs from post titles and enforces `{ status: "published" }` filters on all public read routes so unpublished drafts remain strictly private.
-- **Search, Filtering & Offset Pagination:** Combines case-insensitive `$regex` matching across `title` and `summary`, category filtering, and concurrent `find` + `countDocuments` pagination metadata.
-- **Defensive Request Handling:** Validates MongoDB `ObjectId` parameters (`400 Bad Request` on malformed IDs), configures credentialed CORS, and routes unknown endpoints to a JSON `404` handler.
+```mermaid
+flowchart LR
+    Client["React 18 + Vite SPA<br/>(Axios withCredentials)"] -->|HTTPS + httpOnly Cookies| CORS["CORS & Cookie Parser"]
+    CORS --> AuthMW["Auth Middleware<br/>(JWT verify: check)"]
+    AuthMW --> AdminMW["RBAC Guard<br/>(role === 'admin': isAdmin)"]
+    AuthMW --> AuthCtrl["Auth Controller<br/>(/api/auth)"]
+    AdminMW --> PostCtrl["Post Controller<br/>(/api/posts)"]
+    AuthCtrl --> DB[("MongoDB Atlas<br/>users / posts")]
+    PostCtrl --> DB
+```
+
+### Dual-Token Refresh Flow
+
+1. `POST /api/auth/login` verifies credentials with `bcrypt`, persists a `refreshToken` (`7d`) on the user document, and sets both `accessToken` (`15m`) and `refreshToken` (`7d`) as `httpOnly` cookies.
+2. Every frontend request is sent via Axios with `withCredentials: true`.
+3. On a `401` response, [`axios.js`](Frontend/src/api/axios.js) deduplicates concurrent failures behind a single in-flight `refreshPromise` calling `POST /api/auth/refresh`, then replays the original request once.
 
 ---
 
 ## Tech Stack
 
-| Layer | Technology |
+| Layer | Technologies |
 | :--- | :--- |
-| **Runtime** | Node.js |
-| **Web Framework** | Express.js |
-| **Database & ODM** | MongoDB Atlas, Mongoose |
-| **Authentication & Security** | `jsonwebtoken`, `bcrypt`, `cookie-parser`, `cors` |
-| **Environment & Dev Tools** | `dotenv`, `nodemon`, Postman |
+| **Backend** | Node.js (ESM), Express 5, Mongoose 9, MongoDB Atlas |
+| **Auth & Security** | `jsonwebtoken`, `bcrypt`, `cookie-parser`, `cors`, `dotenv` |
+| **Frontend** | React 18, Vite 6, React Router v6, Axios |
+| **Styling** | SCSS (BEM methodology + CSS custom properties, dark default + light theme override) |
+| **Hosting** | Render (API), Vercel (SPA with rewrite fallback), MongoDB Atlas (Database) |
 
 ---
 
-## Project Structure
+## Repository Structure
 
 ```text
-Backend/
-├── src/
-│   ├── config/          # Environment & configuration helpers
-│   ├── controllers/     # Request handlers (auth.controller.js, post.controller.js)
-│   ├── db/              # MongoDB Atlas connection logic
-│   ├── middlewares/     # JWT verification (check) & RBAC guard (isAdmin)
-│   ├── models/          # Mongoose schemas (User, Post)
-│   ├── routes/          # Express route definitions (/api/auth, /api/posts)
-│   └── app.js           # Express app setup, CORS, cookie-parser, 404 handler
-├── server.js            # Server entry point & DB bootstrap
-├── .env                 # Local environment variables (git-ignored)
-├── .gitignore
-├── package.json
+CMS/
+├── Backend/
+│   ├── src/
+│   │   ├── controller/
+│   │   │   ├── auth.controller.js   # register, login, getMe, refresh, logout
+│   │   │   └── post.controller.js   # CRUD, slug generation, search & pagination
+│   │   ├── db/
+│   │   │   └── db.js                # Mongoose connection bootstrap
+│   │   ├── middleware/
+│   │   │   ├── auth.middleware.js   # JWT cookie verification (`check`)
+│   │   │   └── admin.middleware.js  # Role guard (`isAdmin`)
+│   │   ├── routes/
+│   │   │   ├── auth.routes.js       # /api/auth routes
+│   │   │   └── post.routes.js       # /api/posts routes
+│   │   ├── schemas/
+│   │   │   ├── user.schema.js       # User model (`password` & `refreshToken` select: false)
+│   │   │   └── post.schema.js       # Post model (unique lowercase slug, indexed category)
+│   │   └── app.js                   # Express app, credentialed CORS, 404 fallback
+│   ├── server.js                    # Entry point (loads dotenv, connects DB, listens)
+│   └── package.json
+├── Frontend/
+│   ├── src/
+│   │   ├── api/                     # Axios client + refresh interceptor, auth/post wrappers
+│   │   ├── components/
+│   │   │   ├── layout/              # Navbar, PageContainer
+│   │   │   ├── posts/               # PostRow, FilterBar, Pagination
+│   │   │   └── ui/                  # StatusBadge, ConfirmModal, ProtectedRoute
+│   │   ├── context/                 # AuthContext, ThemeContext
+│   │   ├── pages/
+│   │   │   ├── public/              # HomePage, PostDetailPage, NotFoundPage
+│   │   │   ├── auth/                # LoginPage, RegisterPage
+│   │   │   └── admin/               # AdminDashboard, PostEditorPage
+│   │   ├── styles/                  # _tokens.scss, _reset.scss, main.scss
+│   │   ├── utils/                   # Date formatting, slug preview, read-time estimator
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   ├── index.html
+│   ├── vercel.json                  # SPA client-side routing fallback
+│   ├── vite.config.js
+│   └── package.json
 └── README.md
 ```
 
 ---
 
-## Getting Started
+## Local Development
 
 ### Prerequisites
-- **Node.js** (v18 or higher)
-- **MongoDB Atlas** cluster (or local MongoDB instance)
 
-### Installation
-1. **Clone the repository:**
-   ```bash
-   git clone [https://github.com/Shreyansh-12505/CMS.git](https://github.com/Shreyansh-12505/CMS.git)
-   cd CMS/Backend
-   ```
+- **Node.js** v18+ (tested on v22)
+- **npm** v9+
+- **MongoDB Atlas** cluster or local MongoDB instance
 
-2. **Install dependencies:**
-   ```bash
-   npm install
-   ```
+### Backend Setup
 
-3. **Configure environment variables** (see below), then start the development server:
-   ```bash
-   npm run dev
-   ```
+```bash
+git clone https://github.com/Shreyansh-12505/CMS.git
+cd CMS/Backend
+npm install
+npm run dev
+```
+
+Create `Backend/.env` before starting (see [Environment Variables](#environment-variables)).
+
+### Frontend Setup
+
+```bash
+cd CMS/Frontend
+npm install
+npm run dev
+```
+
+For a production build check:
+
+```bash
+npm run build
+npm run preview
+```
 
 ### Environment Variables
-Create a `.env` file in the `Backend/` root directory and populate the following keys:
 
-| Variable | Description | Example |
-| :--- | :--- | :--- |
-| `PORT` | Server port | `3000` |
-| `NODE_ENV` | Runtime environment (`development` or `production`) | `development` |
-| `MONGO_URI` | MongoDB connection string | `mongodb+srv://<user>:<pass>@cluster.mongodb.net/cms` |
-| `ACCESS_TOKEN` | Secret key for signing 15m access JWTs | `your_super_secret_access_key` |
-| `REFRESH_TOKEN` | Secret key for signing 7d refresh JWTs | `your_super_secret_refresh_key` |
-| `CORS_ORIGIN` | Allowed frontend origin for credentialed requests | `http://localhost:5173` |
+#### `Backend/.env`
+
+| Variable | Required | Description | Example |
+| :--- | :---: | :--- | :--- |
+| `PORT` | Optional | Server port (defaults to `3000` in code) | `3000` |
+| `NODE_ENV` | Yes | Controls cookie `secure` and `sameSite` flags | `development` |
+| `MONGO_URI` | Yes | MongoDB connection URI | `mongodb+srv://<user>:<pass>@<cluster>/<db>` |
+| `ACCESS_TOKEN` | Yes | HMAC secret for signing `15m` access JWTs | `<random-secret>` |
+| `REFRESH_TOKEN` | Yes | HMAC secret for signing `7d` refresh JWTs | `<random-secret>` |
+| `CORS_ORIGIN` | Yes | Exact allowed frontend origin (`credentials: true`) | `http://localhost:5173` |
+
+#### `Frontend/.env`
+
+| Variable | Required | Description | Example |
+| :--- | :---: | :--- | :--- |
+| `VITE_API_URL` | Yes | Backend API base URL | `http://localhost:3000/api` |
+
+> In production, `Frontend/.env` points to `https://cms-ohf0.onrender.com/api`.
 
 ---
 
-## API Documentation
+## API Reference
 
-### Authentication Endpoints
-Base path: `/api/auth`
+All endpoints accept and return JSON. Authenticated routes read `accessToken` (and `refreshToken` for `/auth/refresh`) from `httpOnly` cookies.
 
-| Method | Endpoint | Access | Description |
+### Auth Routes (`/api/auth`)
+
+| Method | Endpoint | Middleware | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/register` | Public | Create a new account (role defaults to `user`) |
-| `POST` | `/login` | Public | Authenticate via `username` or `email`; sets `httpOnly` auth cookies |
-| `GET` | `/me` | Authenticated | Return the currently logged-in user's profile |
-| `POST` | `/refresh` | Refresh Cookie | Verify `refreshToken` against DB and issue a new `accessToken` cookie |
-| `POST` | `/logout` | Authenticated | Revoke `refreshToken` in DB and clear both auth cookies |
+| `POST` | `/register` | None | Creates a new user (`role` always defaults to `"user"`). Returns `201`. |
+| `POST` | `/login` | None | Matches `username` or `email`, verifies password, sets auth cookies, returns `{ message, user }`. |
+| `GET` | `/me` | `check` | Returns the authenticated user document under `res.data.show`. |
+| `POST` | `/refresh` | `check` | Validates `refreshToken` cookie against DB and issues a new `accessToken` cookie. |
+| `POST` | `/logout` | `check` | Clears persisted `refreshToken` in DB and expires both cookies. Returns `201`. |
 
-### Post Endpoints
-Base path: `/api/posts`
+### Post Routes (`/api/posts`)
 
-| Method | Endpoint | Access | Description |
+| Method | Endpoint | Middleware | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/getPublishedPost` | Public | Fetch paginated published posts with optional search/category filters |
-| `GET` | `/getPostBySlug/:slug` | Public | Fetch a single published post by its URL slug (`404` if draft or missing) |
-| `GET` | `/getAllPost` | Admin | Fetch all posts (published + drafts) with populated author details |
-| `POST` | `/createPost` | Admin | Create a new post and auto-generate a unique slug from `title` |
-| `PUT` / `PATCH` | `/updatePost/:id` | Admin | Update post content, metadata, or publish status |
-| `DELETE` | `/deletePost/:id` | Admin | Permanently delete a post by MongoDB `ObjectId` |
+| `GET` | `/getPublishedPost` | `check` | Paginated list of `status: "published"` posts with optional `category` and `search`. |
+| `GET` | `/getPostBySlug/:slug` | `check` | Single published post (`404` if missing or draft), populated with `author`. |
+| `GET` | `/getAllPost` | `check`, `isAdmin` | All posts (published and drafts), sorted newest first. |
+| `POST` | `/createPost` | `check`, `isAdmin` | Creates a post with a unique slug derived from `title`. Requires `title`, `summary`, `body`, `tags`. |
+| `PUT` | `/updatePost/:id` | `check`, `isAdmin` | Updates post fields and runs schema validators after validating `ObjectId`. |
+| `DELETE` | `/deletePost/:id` | `check`, `isAdmin` | Deletes a post by `ObjectId`. |
 
-### Query Parameters & Sample Payloads
+### Query Parameters & Example Payloads
 
-#### `GET /api/posts/getPublishedPost` Query Options
-| Parameter | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `page` | `number` | `1` | Page number for offset pagination |
-| `limit` | `number` | `10` | Number of posts returned per page |
-| `category` | `string` | — | Filter posts by exact category (e.g., `backend`, `architecture`) |
-| `search` | `string` | — | Case-insensitive keyword search across `title` and `summary` |
+#### `GET /api/posts/getPublishedPost`
 
-**Example Request:**
-```http
-GET /api/posts/getPublishedPost?page=1&limit=5&category=backend&search=jwt
+| Param | Type | Default | Behavior |
+| :--- | :--- | :---: | :--- |
+| `page` | `number` | `1` | 1-indexed page number |
+| `limit` | `number` | `10` | Items per page |
+| `category` | `string` | — | Exact match on `category` |
+| `search` | `string` | — | Case-insensitive regex across `title` and `summary` |
+
+Response shape:
+
+```json
+{
+  "message": "Post fetched successfully",
+  "getPost": [],
+  "totalPosts": 0,
+  "currentPage": 1,
+  "totalPages": 0
+}
 ```
 
-#### `POST /api/posts/createPost` Request Body
+#### `POST /api/posts/createPost`
+
 ```json
 {
   "title": "Mastering Dual-Token JWT Authentication",
@@ -160,18 +233,56 @@ GET /api/posts/getPublishedPost?page=1&limit=5&category=backend&search=jwt
 
 ---
 
-## Security & Design Highlights
+## Frontend Routes
 
-- **Privilege Escalation Prevention:** Public `/register` ignores any `role` field in the request body and enforces `default: "user"` at the schema level. Admin elevation is restricted to direct database management.
-- **Schema-Level Field Protection:** Sensitive fields (`password` and `refreshToken`) use `select: false` in Mongoose and are explicitly opted into (`.select("+password")`) only during credential verification.
-- **Cross-Origin Cookie Hardening:** Automatically switches cookie attributes between `sameSite: "lax", secure: false` on localhost and `sameSite: "none", secure: true` in production HTTPS environments.
+| Path | Component | Access | Purpose |
+| :--- | :--- | :--- | :--- |
+| `/` | `HomePage` | Public | Published feed with 350ms debounced search, category tabs, and pagination |
+| `/post/:slug` | `PostDetailPage` | Public | Single-column (`68ch`) article reader with read-time estimate and tag footer |
+| `/login` | `LoginPage` | Guest only | Sign in via username or email; redirects admins to `/admin` |
+| `/register` | `RegisterPage` | Guest only | Account creation with client-side password length check |
+| `/admin` | `AdminDashboard` | Admin | Post metrics, status filters, optimistic publish/draft toggle, delete modal |
+| `/admin/new` | `PostEditorPage` | Admin | Article composer with live slug preview, tag chips, and status control |
+| `/admin/edit/:id` | `PostEditorPage` | Admin | Edit existing article loaded from `GET /posts/getAllPost` |
+| `*` | `NotFoundPage` | Public | Client-side 404 fallback |
+
+---
+
+## Security & Engineering Decisions
+
+- **Token Storage:** Tokens are never exposed to `localStorage` or `sessionStorage`; both live in `httpOnly` cookies.
+- **Environment-Aware Cookies:** `sameSite: "lax", secure: false` in development; `sameSite: "none", secure: true` when `NODE_ENV === "production"` for cross-origin Vercel → Render requests.
+- **Field-Level Projection:** `password` and `refreshToken` are declared with `select: false` in [`user.schema.js`](Backend/src/schemas/user.schema.js) and explicitly selected only during login/refresh verification.
+- **No Mass-Assignment Role Escalation:** `/register` ignores any client-supplied `role`; new accounts default to `"user"` at the schema layer.
+- **Draft Isolation:** Public read queries always scope to `{ status: "published" }` so unpublished drafts cannot be enumerated via slug guessing.
+- **Single-Flight Refresh Interceptor:** Prevents thundering-herd `/auth/refresh` calls when multiple requests return `401` simultaneously.
+- **Optimistic Admin Updates:** Status badge toggles update the UI immediately and roll back on API failure. Full post payloads are sent on `PUT /updatePost/:id` to preserve existing fields.
+
+---
+
+## Known Limitations & Production Notes
+
+Documented directly from the current codebase state:
+
+1. **Auth Middleware on Public & Refresh Routes:**
+   - [`post.routes.js`](Backend/src/routes/post.routes.js) currently attaches `check` to `GET /getPublishedPost` and `GET /getPostBySlug/:slug`. Unauthenticated visitors will receive `401` unless `check` is removed from those read routes. The frontend handles `401` gracefully with a `Sign in` prompt.
+   - [`auth.routes.js`](Backend/src/routes/auth.routes.js) currently attaches `check` to `POST /refresh`. If the `accessToken` cookie has already expired or been cleared, `check` rejects with `401` before the refresh controller runs. Removing `check` from `/refresh` allows true silent renewal using only `refreshToken`.
+2. **Backend `start` Script:** [`Backend/package.json`](Backend/package.json) defines `dev` (`npx nodemon server.js`) but no `start` script (`node server.js`). Add one or configure Render's Start Command to `node server.js`.
+3. **CORS Origin Matching:** `CORS_ORIGIN` on Render must match the exact deployed Vercel URL (no trailing slash) or browsers will drop `httpOnly` cookies.
+4. **Automated Tests:** No unit/integration test suite is currently configured (`npm test` is a placeholder).
 
 ---
 
 ## Deployment
 
-This backend is configured for **Render** + **MongoDB Atlas**:
-1. Set the **Root Directory** to `Backend` (if deploying from a monorepo).
-2. Configure **Build Command** as `npm install` and **Start Command** as `npm start`.
-3. Add all [Environment Variables](#environment-variables) in the Render dashboard with `NODE_ENV=production` and `CORS_ORIGIN` set to your deployed frontend domain.
-4. Whitelist `0.0.0.0/0` in MongoDB Atlas **Network Access** to allow Render's outbound connections.
+### Backend (Render + MongoDB Atlas)
+1. Create a Web Service with Root Directory set to `Backend`.
+2. Build command: `npm install`. Start command: `node server.js`.
+3. Set all variables from [`Backend/.env`](#backendenv) with `NODE_ENV=production` and `CORS_ORIGIN=https://<your-app>.vercel.app`.
+4. Ensure MongoDB Atlas Network Access allows Render outbound IPs.
+
+### Frontend (Vercel)
+1. Import the repository with Root Directory set to `Frontend`.
+2. Framework preset: **Vite** (`npm run build`, output directory `dist`).
+3. Set `VITE_API_URL=https://cms-ohf0.onrender.com/api`.
+4. [`Frontend/vercel.json`](Frontend/vercel.json) handles client-side route rewrites to `/index.html`.
