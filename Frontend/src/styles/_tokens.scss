@@ -1,0 +1,97 @@
+:root {
+  /* Surface Hierarchy (Dark Default) */
+  --bg-canvas: #0b0c0e;
+  --bg-surface: #121417;
+  --bg-elevated: #191c21;
+  --bg-code: #16181d;
+  --navbar-bg: rgba(11, 12, 14, 0.85);
+  --modal-backdrop: rgba(0, 0, 0, 0.72);
+
+  /* Borders */
+  --border-subtle: #22252b;
+  --border-strong: #323741;
+
+  /* Typography */
+  --text-primary: #ededef;
+  --text-secondary: #9ca3af;
+  --text-muted: #6b7280;
+
+  /* Brand & Interactive Accent */
+  --accent-primary: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-subtle: rgba(59, 130, 246, 0.12);
+  --accent-text-on-solid: #ffffff;
+
+  /* Semantic Status Tokens */
+  --status-published-text: #34d399;
+  --status-published-bg: rgba(16, 185, 129, 0.12);
+  --status-published-border: rgba(16, 185, 129, 0.25);
+
+  --status-draft-text: #fbbf24;
+  --status-draft-bg: rgba(245, 158, 11, 0.12);
+  --status-draft-border: rgba(245, 158, 11, 0.25);
+
+  --danger-text: #f87171;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-border: rgba(239, 68, 68, 0.3);
+  --danger-solid: #dc2626;
+  --danger-solid-hover: #b91c1c;
+
+  /* Typography Families */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+
+  /* Spacing Scale (4px Base Unit) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 9999px;
+
+  /* Layout Constraints */
+  --container-max: 1040px;
+  --article-max: 68ch;
+  --navbar-height: 60px;
+}
+
+[data-theme="light"] {
+  --bg-canvas: #fafafa;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f4f4f5;
+  --bg-code: #f4f4f5;
+  --navbar-bg: rgba(250, 250, 250, 0.85);
+  --modal-backdrop: rgba(24, 24, 27, 0.45);
+
+  --border-subtle: #e4e4e7;
+  --border-strong: #d4d4d8;
+
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+
+  --accent-primary: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-subtle: rgba(37, 99, 235, 0.08);
+
+  --status-published-text: #059669;
+  --status-published-bg: rgba(16, 185, 129, 0.1);
+  --status-published-border: rgba(16, 185, 129, 0.3);
+
+  --status-draft-text: #d97706;
+  --status-draft-bg: rgba(245, 158, 11, 0.1);
+  --status-draft-border: rgba(245, 158, 11, 0.3);
+
+  --danger-text: #dc2626;
+  --danger-bg: rgba(239, 68, 68, 0.08);
+  --danger-border: rgba(239, 68, 68, 0.25);
+}
+
